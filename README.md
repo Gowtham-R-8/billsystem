@@ -1,36 +1,70 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# BachelorMate — Shared Room Maintenance & Expense Management System
 
-## Getting Started
+BachelorMate is a modern, mobile-first Next.js (TypeScript) + Tailwind CSS web application designed for bachelors living together in shared rooms or apartments to manage weekly maintenance contributions, shared shopping lists, utility bills, expense splitting, payments, and financial reports.
 
-First, run the development server:
+**Zero external cloud setup required:** BachelorMate runs 100% locally out of the box using Node.js built-in SQLite (`node:sqlite`), local HMAC-signed HTTP-only cookie authentication (`scrypt` password hashing), local receipt file storage (`data/uploads/`), and Server-Sent Events (`/api/events`) for real-time updates.
+
+## Key Features
+
+- **Role-Based Access Control (Admin & User)**:
+  - Admin creates all user accounts with unique auto-generated User IDs (`BM-ADM-001`, `BM-USR-001`, etc.) and initial passwords.
+  - Self-registration is disabled. Users must change their password on first login.
+  - Server-side session & role verification across all API routes.
+- **Admin Dashboard & Controls**:
+  - Total users, weekly maintenance collected, total expenses, remaining balance, pending contributions, current week shopping spend, and monthly expense overview charts (Recharts).
+  - Manage users (create, edit, deactivate, reactivate, safe-delete), multi-room assignments, bills (Rent, Electricity, Water, Wi-Fi, Cooking gas), expense approvals, and payment confirmations.
+- **Weekly Maintenance Management**:
+  - Configure weekly contribution per person for future dates without altering historical period snapshots.
+  - Automatic calculation of expected collection, paid, pending, weekly expenditure, and remaining balance, plus due-date reminders.
+- **Real-Time Shared Shopping List**:
+  - Add, edit (own pending items only), mark purchased with actual price + receipt upload, or cancel items.
+  - Duplicate item warnings, low-stock alerts, permanent `purchases` history, filters by user/category/date/search, and live updates via Server-Sent Events.
+- **Shared Expense Splitting**:
+  - Supports **Equal**, **Custom Amount**, and **Percentage** splits with exact paisa-level rounding.
+  - Budget limit alerts and individual member expense comparisons.
+- **Reports, Exports & Audit Trail**:
+  - Downloadable **Excel (.xlsx)** and **PDF** financial reports plus immutable audit logs.
+  - Dark mode and responsive mobile navigation.
+
+---
+
+## 1. Quick Start
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000) in your browser. On first launch, BachelorMate automatically creates `data/bachelormate.db` with all 13 normalized tables and seeds sample demo data.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Demo Credentials
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Role | User ID | Email | Password |
+| :--- | :--- | :--- | :--- |
+| Admin (Gowtham) | `admin` | `gowtham@bachelormate.app` | `admin@123` |
+| User (Jayaprakash) | `BM-USR-001` | `jayaprakash@bachelormate.app` | `Bachelor@123` |
+| User (Hariprathap) | `BM-USR-002` | `hariprathap@bachelormate.app` | `Bachelor@123` |
 
-## Learn More
+To reset demo data back to defaults at any time:
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+npm run seed
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+---
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## 2. Optional Environment Variables
 
-## Deploy on Vercel
+- `AUTH_SECRET`: Secret key used to sign session cookies. If omitted, BachelorMate automatically generates and stores a persistent secret in `data/.session-secret`.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+---
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## 3. Verification & Production Build
+
+```bash
+npx tsc --noEmit
+node --test tests/calculations.test.ts
+npm run lint
+npm run build
+npm run start
+```
