@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
 import { apiError, apiOk, requireAdmin } from "@/lib/auth";
-import { getDb } from "@/lib/db";
+import { getDb, persistDb } from "@/lib/db";
 import { calculateExpenseSplits } from "@/lib/calculations";
 import { recordAuditLog } from "@/lib/audit";
 import { emitRealtimeEvent } from "@/lib/realtime";
@@ -120,6 +120,7 @@ export async function PATCH(
     });
 
     const bill = db.prepare("SELECT * FROM bills WHERE id = ?").get(id);
+    await persistDb();
     return apiOk({ bill });
   } catch (err) {
     console.error("Update bill error:", err);
@@ -160,5 +161,6 @@ export async function DELETE(
   });
 
   emitRealtimeEvent("expenses_updated", existing.room_id);
+  await persistDb();
   return apiOk({ deleted: true });
 }

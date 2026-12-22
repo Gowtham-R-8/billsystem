@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
 import { apiError, apiOk, requireAdmin } from "@/lib/auth";
-import { getDb } from "@/lib/db";
+import { getDb, persistDb } from "@/lib/db";
 import { calculateExpenseSplits, roundMoney } from "@/lib/calculations";
 import { recordAuditLog } from "@/lib/audit";
 import {
@@ -456,6 +456,7 @@ export async function POST(req: NextRequest) {
 
     const sessions = hydrateSessions(roomId);
     const created = sessions.find((s) => s.id === sessionId);
+    await persistDb();
     return apiOk({ session: created }, 201);
   } catch (err) {
     console.error("Create date bill split error:", err);

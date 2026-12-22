@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
 import { apiError, apiOk, requireAdmin, requireAuth, verifyRoomAccess } from "@/lib/auth";
-import { getDb, toPublicProfile } from "@/lib/db";
+import { getDb, persistDb, toPublicProfile } from "@/lib/db";
 import { calculateMaintenanceSummary, roundMoney } from "@/lib/calculations";
 import { notifyUser, recordAuditLog } from "@/lib/audit";
 import type {
@@ -210,6 +210,7 @@ export async function POST(req: NextRequest) {
         newValues: { weekly_amount_per_person: weeklyAmount, effective_from: effectiveFrom },
       });
 
+      await persistDb();
       return apiOk({ setting }, 201);
     }
 
@@ -285,6 +286,7 @@ export async function POST(req: NextRequest) {
         newValues: period,
       });
 
+      await persistDb();
       return apiOk({ period }, 201);
     }
 
@@ -310,6 +312,7 @@ export async function POST(req: NextRequest) {
         summary: `Marked maintenance period "${period.period_label}" as ${status}`,
       });
 
+      await persistDb();
       return apiOk({ period });
     }
 
@@ -355,6 +358,7 @@ export async function POST(req: NextRequest) {
         summary: `Sent maintenance reminders to ${unpaidUsers.length} pending member(s)`,
       });
 
+      await persistDb();
       return apiOk({ remindedCount: unpaidUsers.length });
     }
 

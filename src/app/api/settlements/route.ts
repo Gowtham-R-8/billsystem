@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
 import { apiError, apiOk, requireAdmin } from "@/lib/auth";
-import { getDb } from "@/lib/db";
+import { getDb, persistDb } from "@/lib/db";
 import { notifyUser, recordAuditLog } from "@/lib/audit";
 
 export async function GET(req: NextRequest) {
@@ -86,6 +86,7 @@ export async function POST(req: NextRequest) {
       .prepare("SELECT * FROM split_settlements WHERE id = ?")
       .get(id);
 
+    await persistDb();
     return apiOk({ settlement }, 201);
   } catch (err) {
     console.error("Record settlement error:", err);
@@ -117,5 +118,6 @@ export async function DELETE(req: NextRequest) {
     summary: `Reverted split settlement of ₹${existing.amount}`,
   });
 
+  await persistDb();
   return apiOk({ deleted: true });
 }

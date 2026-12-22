@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { apiError, apiOk, requireAuth } from "@/lib/auth";
-import { getDb } from "@/lib/db";
+import { getDb, persistDb } from "@/lib/db";
 import { hashPassword } from "@/lib/password";
 import { recordAuditLog } from "@/lib/audit";
 
@@ -34,6 +34,7 @@ export async function POST(req: NextRequest) {
       summary: `${ctx.profile.full_name} updated their account password`,
     });
 
+    await persistDb();
     return apiOk({
       success: true,
       redirectTo: ctx.profile.role === "admin" ? "/admin" : "/dashboard",

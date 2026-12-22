@@ -3,7 +3,7 @@ import path from "node:path";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { getDb, toPublicProfile } from "@/lib/db";
+import { ensureSyncedDb, getDb, toPublicProfile } from "@/lib/db";
 import { resolveDataDir } from "@/lib/storage-dir";
 import type { Profile } from "@/types/database";
 
@@ -111,6 +111,7 @@ export async function getCurrentSessionUser(): Promise<AuthContext | null> {
     const userId = verifySessionToken(token);
     if (!userId) return null;
 
+    await ensureSyncedDb();
     const db = getDb();
     const row = db
       .prepare("SELECT * FROM profiles WHERE id = ? AND is_active = 1")

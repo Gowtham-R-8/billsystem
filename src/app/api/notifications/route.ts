@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { apiError, apiOk, requireAuth } from "@/lib/auth";
-import { getDb } from "@/lib/db";
+import { getDb, persistDb } from "@/lib/db";
 
 export async function GET() {
   const { ctx, errorResponse } = await requireAuth();
@@ -30,6 +30,7 @@ export async function PATCH(req: NextRequest) {
       db.prepare(
         "UPDATE notifications SET is_read = 1 WHERE user_id = ? AND is_read = 0"
       ).run(ctx.userId);
+      await persistDb();
       return apiOk({ success: true });
     }
 
@@ -38,6 +39,7 @@ export async function PATCH(req: NextRequest) {
         String(body.id),
         ctx.userId
       );
+      await persistDb();
       return apiOk({ success: true });
     }
 

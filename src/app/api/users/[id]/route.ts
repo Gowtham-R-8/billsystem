@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
 import { apiError, apiOk, requireAdmin } from "@/lib/auth";
-import { getDb, toPublicProfile } from "@/lib/db";
+import { getDb, persistDb, toPublicProfile } from "@/lib/db";
 import { hashPassword } from "@/lib/password";
 import { recordAuditLog } from "@/lib/audit";
 import type { Profile } from "@/types/database";
@@ -121,6 +121,7 @@ export async function PATCH(
       newValues: { full_name: newName, role: newRole, is_active: Boolean(newActive) },
     });
 
+    await persistDb();
     return apiOk({ user: toPublicProfile(updated) });
   } catch (err) {
     console.error("Update user error:", err);
@@ -179,6 +180,7 @@ export async function DELETE(
       oldValues: { email: existing.email, user_id_code: existing.user_id_code },
     });
 
+    await persistDb();
     return apiOk({ deleted: true });
   } catch (err) {
     console.error("Delete user error:", err);

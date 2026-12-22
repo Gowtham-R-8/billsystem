@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
 import { apiError, apiOk, requireAuth, verifyRoomAccess } from "@/lib/auth";
-import { getDb } from "@/lib/db";
+import { getDb, persistDb } from "@/lib/db";
 import { notifyUser, recordAuditLog } from "@/lib/audit";
 import { emitRealtimeEvent } from "@/lib/realtime";
 
@@ -179,6 +179,7 @@ export async function POST(req: NextRequest) {
       .prepare("SELECT * FROM maintenance_payments WHERE id = ?")
       .get(paymentId);
 
+    await persistDb();
     return apiOk({ payment }, 201);
   } catch (err) {
     console.error("Create payment error:", err);

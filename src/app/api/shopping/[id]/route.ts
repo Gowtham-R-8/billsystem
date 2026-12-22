@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
 import { apiError, apiOk, requireAdmin, requireAuth, verifyRoomAccess } from "@/lib/auth";
-import { getDb } from "@/lib/db";
+import { getDb, persistDb } from "@/lib/db";
 import { calculateExpenseSplits } from "@/lib/calculations";
 import { notifyRoomMembers, recordAuditLog } from "@/lib/audit";
 import { emitRealtimeEvent } from "@/lib/realtime";
@@ -231,6 +231,7 @@ export async function PATCH(
       const updatedPurchase = db
         .prepare("SELECT * FROM purchases WHERE id = ?")
         .get(purchaseRow.id);
+      await persistDb();
       return apiOk({ purchase: updatedPurchase });
     }
 
@@ -317,6 +318,7 @@ export async function PATCH(
       emitRealtimeEvent("shopping_updated", existing.room_id);
       const updated = db.prepare("SELECT * FROM shopping_items WHERE id = ?").get(id);
       const purchase = db.prepare("SELECT * FROM purchases WHERE id = ?").get(purchaseId);
+      await persistDb();
       return apiOk({ item: updated, purchase });
     }
 
@@ -351,6 +353,7 @@ export async function PATCH(
 
       emitRealtimeEvent("shopping_updated", existing.room_id);
       const cancelled = db.prepare("SELECT * FROM shopping_items WHERE id = ?").get(id);
+      await persistDb();
       return apiOk({ item: cancelled });
     }
 
@@ -423,6 +426,7 @@ export async function PATCH(
 
     emitRealtimeEvent("shopping_updated", existing.room_id);
     const updated = db.prepare("SELECT * FROM shopping_items WHERE id = ?").get(id);
+    await persistDb();
     return apiOk({ item: updated });
   } catch (err) {
     console.error("Update shopping item error:", err);
@@ -451,6 +455,7 @@ export async function DELETE(
     if (Number(itemRes.changes ?? 0) === 0) {
       return apiError("Product not found.", 404);
     }
+    await persistDb();
     return apiOk({ deleted: true });
   }
 
@@ -488,5 +493,6 @@ export async function DELETE(
 
   emitRealtimeEvent("shopping_updated", purchaseRow.room_id);
   emitRealtimeEvent("expenses_updated", purchaseRow.room_id);
+  await persistDb();
   return apiOk({ deleted: true });
 }

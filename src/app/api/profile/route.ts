@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { apiError, apiOk, requireAuth } from "@/lib/auth";
-import { getDb, toPublicProfile } from "@/lib/db";
+import { getDb, persistDb, toPublicProfile } from "@/lib/db";
 import { recordAuditLog } from "@/lib/audit";
 
 export async function PATCH(req: NextRequest) {
@@ -35,6 +35,7 @@ export async function PATCH(req: NextRequest) {
       summary: `${full_name} updated profile details`,
     });
 
+    await persistDb();
     return apiOk({ profile: toPublicProfile(updated) });
   } catch {
     return apiError("Failed to update profile.", 500);

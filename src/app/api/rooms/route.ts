@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
 import { apiError, apiOk, requireAdmin, requireAuth } from "@/lib/auth";
-import { getDb, toPublicProfile } from "@/lib/db";
+import { getDb, persistDb, toPublicProfile } from "@/lib/db";
 import { recordAuditLog } from "@/lib/audit";
 
 export async function GET() {
@@ -135,6 +135,7 @@ export async function POST(req: NextRequest) {
     });
 
     const room = db.prepare("SELECT * FROM rooms WHERE id = ?").get(roomId);
+    await persistDb();
     return apiOk({ room }, 201);
   } catch (err) {
     console.error("Create room error:", err);

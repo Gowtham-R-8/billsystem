@@ -1,20 +1,34 @@
+import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { hashPassword } from "@/lib/password";
-import { resolveDataDir } from "@/lib/storage-dir";
+import {
+  getNetlifyBlobStore,
+  isServerlessRuntime,
+  resolveDataDir,
+} from "@/lib/storage-dir";
+
+const BLOB_STORE_NAME = "bachelormate-db";
+const BLOB_DB_KEY = "bachelormate.db";
 
 const globalForDb = globalThis as unknown as {
   __bmDb?: DatabaseSync;
   __bmDbInitialized?: boolean;
+  __bmBlobEtag?: string | null;
 };
 
 function initSchema(db: DatabaseSync) {
   try {
     db.exec("PRAGMA busy_timeout = 5000;");
-    db.exec("PRAGMA journal_mode = WAL;");
+    // Use single-file DELETE journal mode on serverless so every write flushes directly into bachelormate.db
+    if (isServerlessRuntime() || getNetlifyBlobStore(BLOB_STORE_NAME)) {
+      db.exec("PRAGMA journal_mode = DELETE;");
+    } else {
+      db.exec("PRAGMA journal_mode = WAL;");
+    }
   } catch {
-    // Some serverless tmp filesystems do not support WAL
+    // Some serverless tmp filesystems do not support journal pragmas
   }
   db.exec(`
     PRAGMA foreign_keys = ON;
@@ -468,6 +482,112 @@ export function seedDemoData(db: DatabaseSync, forceReset = false) {
   insertPeriod.run(currPeriodId, room1Id, "Current Week", isoDateOffset(-6), isoDateOffset(0), isoDateOffset(1), 500, 3, 1500, "open", gowthamId, now, now);
 }
 
+function closeDbHandle() {
+  if (globalForDb.__bmDb) {
+    try {
+      globalForDb.__bmDb.close();
+    } catch {
+      // ignore close errors
+    }
+  }
+  globalForDb.__bmDb = undefined;
+  globalForDb.__bmDbInitialized = false;
+}
+
+function getDbFilePath(): string {
+  return path.join(resolveDataDir(), "bachelormate.db");
+}
+
+function cleanupWalFiles(dbPath: string) {
+  for (const suffix of ["-wal", "-shm"]) {
+    const f = `${dbPath}${suffix}`;
+    if (fs.existsSync(f)) {
+      try {
+        fs.unlinkSync(f);
+      } catch {
+        // ignore cleanup error
+      }
+    }
+  }
+}
+
+/**
+ * Ensures the local SQLite database matches the latest shared Netlify Blob
+ * snapshot before serving a request. No-op when running locally.
+ */
+export async function ensureSyncedDb(): Promise<void> {
+  const store = getNetlifyBlobStore(BLOB_STORE_NAME);
+  if (!store) return;
+
+  const dbPath = getDbFilePath();
+  const meta = await store.getMetadata(BLOB_DB_KEY, { consistency: "strong" });
+
+  if (!meta) {
+    // First cold start across the entire Netlify site: initialize & seed once.
+    getDb();
+    closeDbHandle();
+    cleanupWalFiles(dbPath);
+    if (fs.existsSync(dbPath)) {
+      const bytes = fs.readFileSync(dbPath);
+      const ab = bytes.buffer.slice(
+        bytes.byteOffset,
+        bytes.byteOffset + bytes.byteLength
+      );
+      const writeRes = await store.set(BLOB_DB_KEY, ab, { onlyIfNew: true });
+      if (writeRes.modified) {
+        globalForDb.__bmBlobEtag = writeRes.etag ?? null;
+        return;
+      }
+    }
+    // Another container raced ahead with onlyIfNew — fetch their version below.
+    const raced = await store.getWithMetadata(BLOB_DB_KEY, {
+      type: "arrayBuffer",
+      consistency: "strong",
+    });
+    if (raced?.data) {
+      closeDbHandle();
+      cleanupWalFiles(dbPath);
+      fs.writeFileSync(dbPath, Buffer.from(raced.data));
+      globalForDb.__bmBlobEtag = raced.etag ?? null;
+    }
+    return;
+  }
+
+  if (meta.etag && meta.etag === globalForDb.__bmBlobEtag && fs.existsSync(dbPath)) {
+    return;
+  }
+
+  const latest = await store.getWithMetadata(BLOB_DB_KEY, {
+    type: "arrayBuffer",
+    consistency: "strong",
+  });
+  if (!latest?.data) return;
+
+  closeDbHandle();
+  cleanupWalFiles(dbPath);
+  fs.writeFileSync(dbPath, Buffer.from(latest.data));
+  globalForDb.__bmBlobEtag = latest.etag ?? meta.etag ?? null;
+}
+
+/**
+ * Flushes and uploads the SQLite database file to the shared Netlify Blob store
+ * after a write operation so all serverless containers immediately see the change.
+ */
+export async function persistDb(): Promise<void> {
+  const store = getNetlifyBlobStore(BLOB_STORE_NAME);
+  if (!store) return;
+
+  const dbPath = getDbFilePath();
+  closeDbHandle();
+  cleanupWalFiles(dbPath);
+  if (!fs.existsSync(dbPath)) return;
+
+  const bytes = fs.readFileSync(dbPath);
+  const ab = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+  const res = await store.set(BLOB_DB_KEY, ab);
+  globalForDb.__bmBlobEtag = res.etag ?? null;
+}
+
 export function getDb(): DatabaseSync {
   if (globalForDb.__bmDb && globalForDb.__bmDbInitialized) {
     initSchema(globalForDb.__bmDb);
@@ -475,8 +595,7 @@ export function getDb(): DatabaseSync {
     return globalForDb.__bmDb;
   }
 
-  const dataDir = resolveDataDir();
-  const dbPath = path.join(dataDir, "bachelormate.db");
+  const dbPath = getDbFilePath();
   const db = new DatabaseSync(dbPath);
   initSchema(db);
   seedDemoData(db, false);

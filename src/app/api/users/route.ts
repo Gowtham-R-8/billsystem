@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
 import { apiError, apiOk, requireAdmin } from "@/lib/auth";
-import { getDb, toPublicProfile } from "@/lib/db";
+import { getDb, persistDb, toPublicProfile } from "@/lib/db";
 import { hashPassword } from "@/lib/password";
 import { generateUserIdCode } from "@/lib/calculations";
 import { recordAuditLog } from "@/lib/audit";
@@ -140,6 +140,7 @@ export async function POST(req: NextRequest) {
       newValues: { user_id_code: userIdCode, email, role, room_ids: roomIds },
     });
 
+    await persistDb();
     return apiOk({ user: toPublicProfile(created) }, 201);
   } catch (err) {
     console.error("Create user error:", err);

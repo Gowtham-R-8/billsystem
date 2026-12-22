@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getDb, toPublicProfile } from "@/lib/db";
+import { ensureSyncedDb, getDb, toPublicProfile } from "@/lib/db";
 import { verifyPassword } from "@/lib/password";
 import { apiError, createSessionToken, SESSION_COOKIE } from "@/lib/auth";
 import type { Profile } from "@/types/database";
@@ -14,6 +14,7 @@ export async function POST(req: NextRequest) {
       return apiError("Email / User ID and password are required.", 400);
     }
 
+    await ensureSyncedDb();
     const db = getDb();
     const user = db
       .prepare(

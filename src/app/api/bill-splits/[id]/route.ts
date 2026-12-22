@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { apiError, apiOk, requireAdmin } from "@/lib/auth";
-import { getDb } from "@/lib/db";
+import { getDb, persistDb } from "@/lib/db";
 import { notifyRoomMembers, recordAuditLog } from "@/lib/audit";
 import {
   buildSplitItemsSnapshot,
@@ -143,6 +143,7 @@ export async function PATCH(
           ctx.profile.full_name,
           now
         );
+        await persistDb();
         return apiOk({
           allPaid: true,
           storedInHistory: true,
@@ -155,6 +156,7 @@ export async function PATCH(
         ).run(id);
       }
 
+      await persistDb();
       return apiOk({
         allPaid: false,
         storedInHistory: false,
@@ -181,6 +183,7 @@ export async function PATCH(
         now
       );
 
+      await persistDb();
       return apiOk({
         allPaid: true,
         storedInHistory: true,
@@ -219,5 +222,6 @@ export async function DELETE(
     summary: `Removed bill split session "${session.title}"`,
   });
 
+  await persistDb();
   return apiOk({ deleted: true });
 }

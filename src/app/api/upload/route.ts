@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { NextRequest } from "next/server";
 import { apiError, apiOk, requireAuth } from "@/lib/auth";
-import { resolveDataDir } from "@/lib/storage-dir";
+import { getNetlifyBlobStore, resolveDataDir } from "@/lib/storage-dir";
 
 export async function POST(req: NextRequest) {
   const { ctx, errorResponse } = await requireAuth();
@@ -37,11 +37,15 @@ export async function POST(req: NextRequest) {
     const ext = file.name.split(".").pop()?.replace(/[^a-z0-9]/gi, "") || "bin";
     const filename = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
     const relPath = `${folder}/${ctx.userId}/${filename}`;
-    const destPath = path.join(resolveDataDir(), "uploads", folder, ctx.userId, filename);
-
-    fs.mkdirSync(path.dirname(destPath), { recursive: true });
     const arrayBuffer = await file.arrayBuffer();
-    fs.writeFileSync(destPath, Buffer.from(arrayBuffer));
+    const blobStore = getNetlifyBlobStore("bachelormate-uploads");
+    if (blobStore) {
+      await blobStore.set(relPath, arrayBuffer);
+    } else {
+      const destPath = path.join(resolveDataDir(), "uploads", folder, ctx.userId, filename);
+      fs.mkdirSync(path.dirname(destPath), { recursive: true });
+      fs.writeFileSync(destPath, Buffer.from(arrayBuffer));
+    }
 
     return apiOk({ url: `/api/uploads/${relPath}`, path: relPath }, 201);
   } catch (err) {

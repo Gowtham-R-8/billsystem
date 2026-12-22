@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
 import { apiError, apiOk, requireAdmin } from "@/lib/auth";
-import { getDb } from "@/lib/db";
+import { getDb, persistDb } from "@/lib/db";
 import { recordAuditLog } from "@/lib/audit";
 import type { Room } from "@/types/database";
 
@@ -111,6 +111,7 @@ export async function PATCH(
     });
 
     const room = db.prepare("SELECT * FROM rooms WHERE id = ?").get(id);
+    await persistDb();
     return apiOk({ room });
   } catch (err) {
     console.error("Update room error:", err);

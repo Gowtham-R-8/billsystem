@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
 import { apiError, apiOk, requireAdmin, requireAuth, verifyRoomAccess } from "@/lib/auth";
 import { getDb } from "@/lib/db";
+import { persistDb } from "@/lib/db";
 import { findDuplicateShoppingItems } from "@/lib/calculations";
 import { notifyRoomMembers, recordAuditLog } from "@/lib/audit";
 import { emitRealtimeEvent } from "@/lib/realtime";
@@ -345,6 +346,7 @@ export async function POST(req: NextRequest) {
 
     const item = db.prepare("SELECT * FROM shopping_items WHERE id = ?").get(itemId);
     emitRealtimeEvent("shopping_updated", roomId);
+    await persistDb();
     return apiOk({ item }, 201);
   } catch (err) {
     console.error("Add shopping item error:", err);
@@ -461,6 +463,7 @@ export async function DELETE(req: NextRequest) {
 
     emitRealtimeEvent("shopping_updated", roomId);
     emitRealtimeEvent("expenses_updated", roomId);
+    await persistDb();
     return apiOk({ deletedCount: Number(resPurchases.changes ?? 0), date });
   }
 
@@ -493,5 +496,6 @@ export async function DELETE(req: NextRequest) {
 
   emitRealtimeEvent("shopping_updated", roomId);
   emitRealtimeEvent("expenses_updated", roomId);
+  await persistDb();
   return apiOk({ deletedCount: Number(resPurchases.changes ?? 0) });
 }

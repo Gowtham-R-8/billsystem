@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { apiError, apiOk, requireAdmin } from "@/lib/auth";
-import { getDb } from "@/lib/db";
+import { getDb, persistDb } from "@/lib/db";
 import { notifyUser, recordAuditLog } from "@/lib/audit";
 import { emitRealtimeEvent } from "@/lib/realtime";
 import type { MaintenancePayment } from "@/types/database";
@@ -69,6 +69,7 @@ export async function PATCH(
     });
 
     emitRealtimeEvent("payments_updated", existing.room_id);
+    await persistDb();
     return apiOk({ payment: updated });
   } catch (err) {
     console.error("Update payment error:", err);

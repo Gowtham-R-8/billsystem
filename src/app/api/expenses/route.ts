@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
 import { apiError, apiOk, requireAuth, verifyRoomAccess } from "@/lib/auth";
-import { getDb } from "@/lib/db";
+import { getDb, persistDb } from "@/lib/db";
 import { calculateExpenseSplits } from "@/lib/calculations";
 import { notifyRoomMembers, notifyUser, recordAuditLog } from "@/lib/audit";
 import { emitRealtimeEvent } from "@/lib/realtime";
@@ -243,6 +243,7 @@ export async function POST(req: NextRequest) {
 
     emitRealtimeEvent("expenses_updated", roomId);
     const expense = db.prepare("SELECT * FROM expenses WHERE id = ?").get(expenseId);
+    await persistDb();
     return apiOk({ expense }, 201);
   } catch (err) {
     const message = err instanceof Error ? err.message : "Failed to create expense.";
