@@ -4,21 +4,51 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { getDb, toPublicProfile } from "@/lib/db";
+import { resolveDataDir } from "@/lib/storage-dir";
 import type { Profile } from "@/types/database";
 
 export const SESSION_COOKIE = "bm_session";
 
+let cachedSecret: string | null = null;
+
 function getSessionSecret(): string {
-  if (process.env.AUTH_SECRET) return process.env.AUTH_SECRET;
-  const dataDir = path.join(process.cwd(), "data");
-  const secretFile = path.join(dataDir, ".session-secret");
-  fs.mkdirSync(dataDir, { recursive: true });
-  if (fs.existsSync(secretFile)) {
-    return fs.readFileSync(secretFile, "utf8").trim();
+  if (cachedSecret) return cachedSecret;
+  if (process.env.AUTH_SECRET) {
+    cachedSecret = process.env.AUTH_SECRET;
+    return cachedSecret;
   }
-  const generated = randomBytes(32).toString("hex");
-  fs.writeFileSync(secretFile, generated, "utf8");
-  return generated;
+
+  const dataDir = resolveDataDir();
+  const secretFile = path.join(dataDir, ".session-secret");
+  try {
+    if (fs.existsSync(secretFile)) {
+      const existing = fs.readFileSync(secretFile, "utf8").trim();
+      if (existing) {
+        cachedSecret = existing;
+        return existing;
+      }
+    }
+    const isServerless = Boolean(
+      process.env.NETLIFY ||
+        process.env.AWS_LAMBDA_FUNCTION_NAME ||
+        process.env.LAMBDA_TASK_ROOT ||
+        process.env.VERCEL
+    );
+    const generated = isServerless
+      ? createHmac(
+          "sha256",
+          process.env.SITE_ID || process.env.URL || "bachelormate-netlify"
+        )
+          .update("bachelormate-session-v1")
+          .digest("hex")
+      : randomBytes(32).toString("hex");
+    fs.writeFileSync(secretFile, generated, "utf8");
+    cachedSecret = generated;
+    return generated;
+  } catch {
+    cachedSecret = "bachelormate-fallback-session-secret";
+    return cachedSecret;
+  }
 }
 
 export function createSessionToken(userId: string): string {

@@ -1,11 +1,8 @@
-import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { hashPassword } from "@/lib/password";
-
-const DATA_DIR = path.join(process.cwd(), "data");
-const DB_PATH = path.join(DATA_DIR, "bachelormate.db");
+import { resolveDataDir } from "@/lib/storage-dir";
 
 const globalForDb = globalThis as unknown as {
   __bmDb?: DatabaseSync;
@@ -13,9 +10,14 @@ const globalForDb = globalThis as unknown as {
 };
 
 function initSchema(db: DatabaseSync) {
+  try {
+    db.exec("PRAGMA busy_timeout = 5000;");
+    db.exec("PRAGMA journal_mode = WAL;");
+  } catch {
+    // Some serverless tmp filesystems do not support WAL
+  }
   db.exec(`
     PRAGMA foreign_keys = ON;
-    PRAGMA journal_mode = WAL;
 
     -- 1. profiles
     CREATE TABLE IF NOT EXISTS profiles (
@@ -473,8 +475,9 @@ export function getDb(): DatabaseSync {
     return globalForDb.__bmDb;
   }
 
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  const db = new DatabaseSync(DB_PATH);
+  const dataDir = resolveDataDir();
+  const dbPath = path.join(dataDir, "bachelormate.db");
+  const db = new DatabaseSync(dbPath);
   initSchema(db);
   seedDemoData(db, false);
 

@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { NextRequest } from "next/server";
 import { apiError, apiOk, requireAuth } from "@/lib/auth";
+import { resolveDataDir } from "@/lib/storage-dir";
 
 export async function POST(req: NextRequest) {
   const { ctx, errorResponse } = await requireAuth();
@@ -36,7 +37,7 @@ export async function POST(req: NextRequest) {
     const ext = file.name.split(".").pop()?.replace(/[^a-z0-9]/gi, "") || "bin";
     const filename = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
     const relPath = `${folder}/${ctx.userId}/${filename}`;
-    const destPath = path.join(process.cwd(), "data", "uploads", folder, ctx.userId, filename);
+    const destPath = path.join(resolveDataDir(), "uploads", folder, ctx.userId, filename);
 
     fs.mkdirSync(path.dirname(destPath), { recursive: true });
     const arrayBuffer = await file.arrayBuffer();
